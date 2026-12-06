@@ -2,6 +2,9 @@ import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { connectMongo } from '@/lib/mongodb';
 import { error, json } from '@/lib/http';
+import '@/models/Provider';
+import '@/models/Service';
+import '@/models/User';
 import Booking from '@/models/Booking';
 
 export async function GET(request: NextRequest) {

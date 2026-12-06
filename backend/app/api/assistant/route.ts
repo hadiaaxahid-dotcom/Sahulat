@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/auth';
 import { connectMongo } from '@/lib/mongodb';
 import { error, json } from '@/lib/http';
 import { getAIRequest, getAIResponseText, type AIProvider } from '@/lib/aiProvider';
+import '@/models/Category';
 import Provider from '@/models/Provider';
 import Service from '@/models/Service';
 
