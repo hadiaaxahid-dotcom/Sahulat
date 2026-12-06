@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const schema = new mongoose.Schema({
   codeHash: { type: String, required: true, unique: true, index: true },
-  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   usedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   usedAt: { type: Date, default: null },
   expiresAt: { type: Date, required: true, index: true }

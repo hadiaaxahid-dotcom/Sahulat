@@ -20,12 +20,38 @@ export async function POST(request: NextRequest) {
     const email = parsed.data.email.toLowerCase();
     if (await User.exists({ email })) return error('Email already registered', 409);
     const codeHash = crypto.createHash('sha256').update(body.inviteCode).digest('hex');
-    const invite = await AdminInvite.findOneAndUpdate(
+    let invite = await AdminInvite.findOneAndUpdate(
       { codeHash, usedAt: null, expiresAt: { $gt: new Date() } },
       { usedAt: new Date() },
       { new: true }
     );
-    if (!invite) return error('Invite code is invalid, expired or already used', 400);
+    let bootstrapInvite = false;
+    if (!invite) {
+      const bootstrapCode = process.env.ADMIN_BOOTSTRAP_INVITE_CODE;
+      const hasAdmin = await User.exists({ role: 'Admin' });
+      const matchesBootstrapCode = Boolean(
+        bootstrapCode &&
+        bootstrapCode.length >= 32 &&
+        crypto.timingSafeEqual(
+          Buffer.from(codeHash, 'hex'),
+          crypto.createHash('sha256').update(bootstrapCode).digest()
+        )
+      );
+      if (hasAdmin || !matchesBootstrapCode) return error('Invite code is invalid, expired or already used', 400);
+      try {
+        invite = await AdminInvite.create({
+          codeHash,
+          usedAt: new Date(),
+          expiresAt: new Date(Date.now() + 365 * 86400000)
+        });
+        bootstrapInvite = true;
+      } catch (caught) {
+        if (typeof caught === 'object' && caught !== null && 'code' in caught && caught.code === 11000) {
+          return error('Invite code is invalid, expired or already used', 400);
+        }
+        throw caught;
+      }
+    }
     try {
       const user = await User.create({
         name: parsed.data.name,
@@ -48,9 +74,13 @@ export async function POST(request: NextRequest) {
       });
       return response;
     } catch (caught) {
-      invite.usedAt = null;
-      invite.usedBy = null;
-      await invite.save();
+      if (bootstrapInvite) {
+        await AdminInvite.deleteOne({ _id: invite._id, usedBy: null });
+      } else {
+        invite.usedAt = null;
+        invite.usedBy = null;
+        await invite.save();
+      }
       throw caught;
     }
   } catch (caught) {

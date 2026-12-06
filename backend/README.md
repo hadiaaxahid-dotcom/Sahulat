@@ -28,6 +28,8 @@ AI is optional. Configure `AI_API_KEY`, `AI_PROVIDER` (`gemini` or `openai`), an
 
 The backend `.env` uses `NEXT_PUBLIC_APP_URL=http://localhost:3000` for email links and `PORT=5000`. The frontend `.env.local` uses `BACKEND_API_URL=http://localhost:5000` and `NEXT_PUBLIC_SOCKET_URL=http://localhost:5000`.
 
+For the first production administrator, set `ADMIN_BOOTSTRAP_INVITE_CODE` to a random secret of at least 32 characters in the deployment environment. Open `/register?role=Admin` and use that code once; bootstrap is disabled after an Admin account exists. Later Admin accounts must use one-time invitations created by an existing Admin. Demo-role shortcuts are intentionally hidden in production.
+
 ## Frontend and demo access
 
 The public landing page, sign-in/sign-up, password recovery, email verification, and role-based dashboards live in `frontend/`. Dashboard requests use the real API; Socket.IO connects to the backend with a short-lived token issued by `/api/auth/socket-token`. The UI includes a service search/booking form, provider job status controls, admin analytics and verification queue, wallet payment, notifications, and the Gemini assistant.

@@ -14,7 +14,7 @@ const authSchema = z.object({
   name: z.string().trim().max(100),
   email: z.string().email('Enter a valid email address'),
   password: z.string().min(8, 'Use at least 8 characters').max(128),
-  role: z.enum(['Customer', 'Provider']),
+  role: z.enum(['Customer', 'Provider', 'Admin']),
   phone: z.string().max(30)
 }).superRefine((data, context) => {
   if (data.mode === 'register' && data.name.trim().length < 2) {
@@ -37,6 +37,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [adminInviteCode, setAdminInviteCode] = useState('');
   const isRegister = mode === 'register';
   const form = useForm<AuthValues>({
     resolver: zodResolver(authSchema),
@@ -44,8 +45,9 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   });
 
   useEffect(() => {
-    if (isRegister && new URLSearchParams(window.location.search).get('role') === 'Provider') {
-      form.setValue('role', 'Provider');
+    const requestedRole = new URLSearchParams(window.location.search).get('role');
+    if (isRegister && (requestedRole === 'Provider' || requestedRole === 'Admin')) {
+      form.setValue('role', requestedRole);
     }
   }, [form, isRegister]);
 
@@ -67,7 +69,11 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
 
-      const response = await fetch('/api/auth/register', {
+      if (values.role === 'Admin' && !adminInviteCode.trim()) {
+        throw new Error('An administrator invite code is required.');
+      }
+      const registeringAdmin = values.role === 'Admin';
+      const response = await fetch(registeringAdmin ? '/api/auth/admin-register' : '/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -75,7 +81,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           email: values.email,
           password: values.password,
           phone: values.phone,
-          role: values.role
+          ...(registeringAdmin ? { inviteCode: adminInviteCode.trim() } : { role: values.role })
         })
       });
       const result = await response.json();
@@ -84,6 +90,11 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           ? 'This email is already registered. Sign in or reset your password.'
           : result.message || 'Could not create account';
         throw new Error(message);
+      }
+      if (registeringAdmin) {
+        router.replace('/dashboard');
+        router.refresh();
+        return;
       }
       const verificationToken = response.headers.get('X-Development-Verification-Token');
       if (verificationToken && process.env.NODE_ENV !== 'production') {
@@ -148,9 +159,9 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               <>
                 <label className="field-label">I’m joining as</label>
                 <div className="role-choice">
-                  {(['Customer', 'Provider'] as const).map((role) => (
+                  {(['Customer', 'Provider', 'Admin'] as const).map((role) => (
                     <button className={`role-option ${form.watch('role') === role ? 'selected' : ''}`} type="button" key={role} onClick={() => form.setValue('role', role)}>
-                      <span className="role-radio" /><span><b>{role}</b><small>{role === 'Customer' ? 'Find trusted local help' : 'Offer services in your area'}</small></span>
+                      <span className="role-radio" /><span><b>{role}</b><small>{role === 'Customer' ? 'Find trusted local help' : role === 'Provider' ? 'Offer services in your area' : 'Invite code required'}</small></span>
                     </button>
                   ))}
                 </div>
@@ -171,6 +182,10 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             {isRegister ? <>
               <label className="field-label" htmlFor="phone">Phone <span className="optional-label">Optional</span></label>
               <input id="phone" className="auth-input" placeholder="+92 300 0000000" autoComplete="tel" {...form.register('phone')} />
+              {form.watch('role') === 'Admin' ? <>
+                <label className="field-label" htmlFor="admin-invite-code">Admin invite code</label>
+                <input id="admin-invite-code" type="password" className="auth-input" autoComplete="off" value={adminInviteCode} onChange={(event) => setAdminInviteCode(event.target.value)} required />
+              </> : null}
             </> : <div className="forgot-link"><span>Protected by Sahulat</span><Link href="/forgot-password">Forgot password?</Link></div>}
             {errorMessage ? <div className="form-alert form-alert-error" role="alert">{errorMessage}</div> : null}
             {notice ? <div className="form-alert form-alert-success" role="status">{notice}</div> : null}
