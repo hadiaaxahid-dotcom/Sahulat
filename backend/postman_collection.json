@@ -1,0 +1,31 @@
+{
+  "info": {
+    "name": "Sahulat Next.js Backend",
+    "description": "Core authentication, provider, service, booking, wallet, notification and admin routes. Set cookies by logging in first.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "serviceId", "value": "REPLACE_WITH_SERVICE_ID" },
+    { "key": "providerId", "value": "REPLACE_WITH_PROVIDER_ID" },
+    { "key": "bookingId", "value": "REPLACE_WITH_BOOKING_ID" },
+    { "key": "trackingId", "value": "REPLACE_WITH_PUBLIC_TRACKING_ID" }
+  ],
+  "item": [
+    { "name": "Health", "request": { "method": "GET", "url": "{{baseUrl}}/api/health" } },
+    { "name": "Register customer", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"name\":\"Demo Customer\",\"email\":\"customer@example.test\",\"password\":\"Password123!\",\"role\":\"Customer\"}" }, "url": "{{baseUrl}}/api/auth/register" } },
+    { "name": "Login demo customer", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"customer@sahulat.local\",\"password\":\"Customer123!\"}" }, "url": "{{baseUrl}}/api/auth/login" } },
+    { "name": "Verify email", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"token\":\"COPY_FROM_X-Development-Verification-Token_HEADER\"}" }, "url": "{{baseUrl}}/api/auth/verify-email" } },
+    { "name": "Current user", "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" } },
+    { "name": "List categories", "request": { "method": "GET", "url": "{{baseUrl}}/api/categories" } },
+    { "name": "List services", "request": { "method": "GET", "url": "{{baseUrl}}/api/services?page=1&limit=20" } },
+    { "name": "List providers", "request": { "method": "GET", "url": "{{baseUrl}}/api/providers?page=1&limit=20" } },
+    { "name": "Create booking", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"serviceId\":\"{{serviceId}}\",\"providerId\":\"{{providerId}}\",\"date\":\"2026-12-10\",\"time\":\"10:00\",\"address\":\"123 Demo Street, Karachi\",\"details\":\"Synthetic test booking\"}" }, "url": "{{baseUrl}}/api/bookings" } },
+    { "name": "List my bookings", "request": { "method": "GET", "url": "{{baseUrl}}/api/bookings?page=1&limit=20" } },
+    { "name": "Get wallet", "request": { "method": "GET", "url": "{{baseUrl}}/api/wallet" } },
+    { "name": "Pay for booking", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"type\":\"payment\",\"bookingId\":\"{{bookingId}}\",\"idempotencyKey\":\"demo-payment-key-0001\"}" }, "url": "{{baseUrl}}/api/wallet/transactions" } },
+    { "name": "Notifications and unread count", "request": { "method": "GET", "url": "{{baseUrl}}/api/notifications?unreadCount=true" } },
+    { "name": "Admin analytics", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/analytics" } },
+    { "name": "Public tracking", "request": { "method": "GET", "url": "{{baseUrl}}/api/public/track/{{trackingId}}" } }
+  ]
+}
