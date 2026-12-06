@@ -122,18 +122,33 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Something went wrong. Please try again.';
       setErrorMessage(!isRegister && ['customer@sahulat.local', 'provider@sahulat.local', 'admin@sahulat.local'].includes(values.email.toLowerCase()) && message === 'Invalid email or password'
-        ? 'Demo account is missing or outdated. Run npm run seed in backend, then try the role button again.'
+        ? 'This demo account is not available in the connected database.'
         : message);
     } finally {
       setBusy(false);
     }
   }
 
-  function signInAs(role: DemoRole) {
+  async function signInAs(role: DemoRole) {
     const account = demoAccounts[role];
-    form.setValue('email', account.email);
-    form.setValue('password', account.password);
-    void form.handleSubmit(submit)();
+    setBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: account.email, password: account.password })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'Could not open this demo dashboard');
+      router.replace('/dashboard');
+      router.refresh();
+    } catch (caught) {
+      setErrorMessage(caught instanceof Error ? caught.message : 'Could not open this demo dashboard');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -193,14 +208,14 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             <button type="submit" className="button button-primary auth-submit" disabled={busy}>{busy ? <span className="spinner" /> : null}{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}{!busy && <ArrowRight size={17} />}</button>
           </form>
 
-          {!isRegister && demoRolesEnabled ? (
+          {demoRolesEnabled ? (
             <div className="demo-access">
               <div className="demo-heading"><span>QUICK DEMO ACCESS</span><span className="demo-live"><i />{process.env.NODE_ENV === 'production' ? ' PROTECTED' : ' LOCAL'}</span></div>
-              <p>{process.env.NODE_ENV === 'production' ? 'One click to open a seeded demo role on this protected deployment.' : <>One click to switch into any seeded role. Run <code>npm run seed</code> first.</>}</p>
+              <p>Choose a role to open its dashboard directly. This does not create an account.</p>
               <div className="demo-role-grid">
                 {(Object.keys(demoAccounts) as DemoRole[]).map((role) => (
-                  <button type="button" key={role} className="demo-role" disabled={busy} onClick={() => signInAs(role)}>
-                    <span className={`demo-avatar demo-${role.toLowerCase()}`}>{demoAccounts[role].initials}</span><span><b>{role}</b><small>Open demo</small></span><ArrowRight size={15} />
+                  <button type="button" key={role} className="demo-role" disabled={busy} onClick={() => void signInAs(role)}>
+                    <span className={`demo-avatar demo-${role.toLowerCase()}`}>{demoAccounts[role].initials}</span><span><b>{role}</b><small>{busy ? 'Opening…' : 'Open dashboard'}</small></span><ArrowRight size={15} />
                   </button>
                 ))}
               </div>
