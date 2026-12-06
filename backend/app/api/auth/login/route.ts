@@ -18,6 +18,13 @@ export async function POST(request: NextRequest) {
     if (!user || !(await bcrypt.compare(parsed.data.password, user.password))) {
       return error('Invalid email or password', 401);
     }
+    if (
+      process.env.NODE_ENV === 'production' &&
+      user.email.endsWith('@sahulat.local') &&
+      process.env.ENABLE_DEMO_ACCOUNTS !== 'true'
+    ) {
+      return error('Demo accounts are disabled', 403);
+    }
     if (!user.isActive) return error('Account is suspended', 403);
     if (!user.emailVerified) return error('Verify your email before logging in', 403);
     const response = json({ success: true, data: { id: user._id, name: user.name, email: user.email, role: user.role } });

@@ -57,6 +57,7 @@ const demoAccounts = {
   Provider: { email: 'provider@sahulat.local', password: 'Provider123!' },
   Admin: { email: 'admin@sahulat.local', password: 'Admin123!' }
 } satisfies Record<Role, { email: string; password: string }>;
+const demoRoleSwitchEnabled = process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ENABLE_DEMO_ACCOUNTS === 'true';
 
 const statusNames: Record<string, string> = {
   Pending: 'Requested', Accepted: 'Accepted', 'Provider on the way': 'On the way',
@@ -396,7 +397,7 @@ export default function Dashboard() {
               </div>
               {isAdmin && analytics?.monthlyBookings?.length ? <section className="dashboard-card chart-card"><div className="card-heading"><div><span className="eyebrow">BOOKING ACTIVITY</span><h2>Monthly bookings</h2></div><span className="chart-caption">Live marketplace data</span></div><div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><BarChart data={analytics.monthlyBookings.map((item) => ({ month: `${item._id.month}/${String(item._id.year).slice(-2)}`, count: item.count }))}><CartesianGrid stroke="#edf1f5" vertical={false} /><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#8b94a5', fontSize: 12 }} /><YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#8b94a5', fontSize: 12 }} /><Tooltip cursor={{ fill: '#effaf8' }} /><Bar dataKey="count" fill="#14b8a6" radius={[7, 7, 0, 0]} /></BarChart></ResponsiveContainer></div></section> : null}
               {isAdmin ? <WalletFundingPanel /> : null}
-              {process.env.NODE_ENV !== 'production' ? <section className="demo-switch-card"><div><span className="eyebrow">DEVELOPMENT SHORTCUT</span><h3>Try another role</h3><p>Switch demo accounts instantly without manually entering credentials.</p></div><div className="demo-switch-actions">{(Object.keys(demoAccounts) as Role[]).filter((role) => role !== user.role).map((role) => <button key={role} onClick={() => switchDemoRole(role)}>Open {role} <ArrowRight size={14} /></button>)}</div></section> : null}
+              {demoRoleSwitchEnabled ? <section className="demo-switch-card"><div><span className="eyebrow">PROTECTED DEMO ACCESS</span><h3>Try another role</h3><p>Switch demo accounts instantly without manually entering credentials.</p></div><div className="demo-switch-actions">{(Object.keys(demoAccounts) as Role[]).filter((role) => role !== user.role).map((role) => <button key={role} onClick={() => switchDemoRole(role)}>Open {role} <ArrowRight size={14} /></button>)}</div></section> : null}
             </>
           ) : null}
 

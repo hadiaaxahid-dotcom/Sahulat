@@ -28,13 +28,17 @@ AI is optional. Configure `AI_API_KEY`, `AI_PROVIDER` (`gemini` or `openai`), an
 
 The backend `.env` uses `NEXT_PUBLIC_APP_URL=http://localhost:3000` for email links and `PORT=5000`. The frontend `.env.local` uses `BACKEND_API_URL=http://localhost:5000` and `NEXT_PUBLIC_SOCKET_URL=http://localhost:5000`.
 
-For the first production administrator, set `ADMIN_BOOTSTRAP_INVITE_CODE` to a random secret of at least 32 characters in the deployment environment. Open `/register?role=Admin` and use that code once; bootstrap is disabled after an Admin account exists. Later Admin accounts must use one-time invitations created by an existing Admin. Demo-role shortcuts are intentionally hidden in production.
+For the first production administrator, set `ADMIN_BOOTSTRAP_INVITE_CODE` to a random secret of at least 32 characters in the deployment environment. Open `/register?role=Admin` and use that code once; bootstrap is disabled after an Admin account exists. Later Admin accounts must use one-time invitations created by an existing Admin.
 
 ## Frontend and demo access
 
 The public landing page, sign-in/sign-up, password recovery, email verification, and role-based dashboards live in `frontend/`. Dashboard requests use the real API; Socket.IO connects to the backend with a short-lived token issued by `/api/auth/socket-token`. The UI includes a service search/booking form, provider job status controls, admin analytics and verification queue, wallet payment, notifications, and the Gemini assistant.
 
-In development, the sign-in page offers one-click Customer, Provider, and Admin demo role buttons. The dashboard also lets you switch directly to another demo role. These synthetic users must first be seeded into the local database with `npm run seed` from `backend/`. Re-running the seed refreshes their known demo passwords; the shortcut is hidden in production. Do not use demo accounts in production.
+In development, the sign-in page offers one-click Customer, Provider, and Admin demo role buttons. The dashboard also lets you switch directly to another demo role. These synthetic users must first be seeded into the local database with `npm run seed` from `backend/`. Re-running the seed refreshes their known demo passwords.
+
+For a password-protected Vercel preview only, one-click demo access can be enabled by setting `NEXT_PUBLIC_ENABLE_DEMO_ACCOUNTS=true` for the frontend build and `ENABLE_DEMO_ACCOUNTS=true` for the backend runtime, then redeploying. Keep Vercel Deployment Protection enabled for every role and route. The deployment's MongoDB database must also contain the synthetic seeded accounts; setting these flags only enables the shortcuts and does not create accounts. With the backend flag off, production login rejects `@sahulat.local` demo users.
+
+Never enable demo access on a publicly accessible deployment. Demo passwords are intentionally fixed and are not suitable for real accounts or production data.
 
 ## Implemented endpoints
 
@@ -65,7 +69,7 @@ Run `npm run seed` against a development database only. It creates:
 - Admin: `admin@sahulat.local` / `Admin123!`
 - A sample approved provider, service, category, wallet and future availability
 
-These are synthetic local demo credentials. Never use them in production.
+These are synthetic demo credentials. Only use them on a protected preview deployment with no real customer data.
 
 ## Real-time and hosting
 

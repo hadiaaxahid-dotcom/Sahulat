@@ -24,6 +24,7 @@ const authSchema = z.object({
 
 type AuthValues = z.infer<typeof authSchema>;
 type DemoRole = 'Customer' | 'Provider' | 'Admin';
+const demoRolesEnabled = process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_ENABLE_DEMO_ACCOUNTS === 'true';
 
 const demoAccounts: Record<DemoRole, { email: string; password: string; title: string; initials: string }> = {
   Customer: { email: 'customer@sahulat.local', password: 'Customer123!', title: 'Customer', initials: 'C' },
@@ -192,10 +193,10 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             <button type="submit" className="button button-primary auth-submit" disabled={busy}>{busy ? <span className="spinner" /> : null}{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}{!busy && <ArrowRight size={17} />}</button>
           </form>
 
-          {!isRegister && process.env.NODE_ENV !== 'production' ? (
+          {!isRegister && demoRolesEnabled ? (
             <div className="demo-access">
-              <div className="demo-heading"><span>QUICK DEMO ACCESS</span><span className="demo-live"><i /> LOCAL</span></div>
-              <p>One click to switch into any seeded role. Run <code>npm run seed</code> first.</p>
+              <div className="demo-heading"><span>QUICK DEMO ACCESS</span><span className="demo-live"><i />{process.env.NODE_ENV === 'production' ? ' PROTECTED' : ' LOCAL'}</span></div>
+              <p>{process.env.NODE_ENV === 'production' ? 'One click to open a seeded demo role on this protected deployment.' : <>One click to switch into any seeded role. Run <code>npm run seed</code> first.</>}</p>
               <div className="demo-role-grid">
                 {(Object.keys(demoAccounts) as DemoRole[]).map((role) => (
                   <button type="button" key={role} className="demo-role" disabled={busy} onClick={() => signInAs(role)}>
