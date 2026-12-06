@@ -39,9 +39,33 @@ export default function ChatAssistant() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, language: /[\u0600-\u06FF]/.test(text) ? 'Urdu' : 'English or Roman Urdu' })
       });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || 'The assistant could not respond.');
-      setMessages((items) => [...items, { role: 'assistant', text: result.data.message || 'I couldn’t find an answer in the current service information.' }]);
+      const responseText = await response.text();
+      if (!responseText.trim()) {
+        throw new Error(response.ok
+          ? 'The assistant returned an empty response. Please try again.'
+          : `The assistant request failed (HTTP ${response.status}).`);
+      }
+
+      let result: unknown;
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(response.ok
+          ? 'The assistant returned an invalid response. Please try again.'
+          : `The assistant request failed (HTTP ${response.status}).`);
+      }
+
+      if (!result || typeof result !== 'object' || !('success' in result)) {
+        throw new Error('The assistant returned an invalid response. Please try again.');
+      }
+      const apiMessage = 'message' in result && typeof result.message === 'string' ? result.message : '';
+      if (!response.ok || result.success !== true) throw new Error(apiMessage || 'The assistant could not respond.');
+
+      const data = 'data' in result ? result.data : null;
+      const assistantMessage = data && typeof data === 'object' && 'message' in data && typeof data.message === 'string'
+        ? data.message
+        : '';
+      setMessages((items) => [...items, { role: 'assistant', text: assistantMessage || 'I couldn’t find an answer in the current service information.' }]);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Something went wrong. Please try again.');
     } finally {
