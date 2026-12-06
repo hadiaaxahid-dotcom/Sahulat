@@ -1,12 +1,13 @@
 import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth';
 import { connectMongo } from '@/lib/mongodb';
-import { error, json, serverError } from '@/lib/http';
+import { error, json } from '@/lib/http';
 import { getAIRequest, getAIResponseText, type AIProvider } from '@/lib/aiProvider';
 import Provider from '@/models/Provider';
 import Service from '@/models/Service';
 
 export async function POST(request: NextRequest) {
+  let stage: 'session' | 'database' | 'AI provider' = 'session';
   try {
     const auth = await requireAuth();
     if (!auth) return error('Authentication required', 401);
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
     }
     const provider = providerName as AIProvider;
     const model = process.env.AI_MODEL || (provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'gpt-4o-mini');
+    stage = 'database';
     await connectMongo();
     const [services, providers] = await Promise.all([
       Service.find({ active: true }).populate('category', 'name').limit(20),
@@ -57,6 +59,7 @@ export async function POST(request: NextRequest) {
     };
     const systemPrompt = `You are Sahulat AI. Respond in ${language} and only use these MongoDB records. Never invent prices, ratings or availability:\n${JSON.stringify(records)}`;
     const aiRequest = getAIRequest(provider, model, process.env.AI_API_KEY, systemPrompt, message);
+    stage = 'AI provider';
     const response = await fetch(aiRequest.url, {
       method: 'POST',
       headers: aiRequest.headers,
@@ -86,6 +89,13 @@ export async function POST(request: NextRequest) {
     }
     return json({ success: true, data: { message: answer } });
   } catch (caught) {
-    return serverError(caught, 'assistant');
+    console.error(`Sahulat assistant failed during ${stage}`, caught);
+    if (stage === 'session') {
+      return error('Could not verify your session. Sign in again; if this persists, check database connectivity.', 503);
+    }
+    if (stage === 'database') {
+      return error('Could not load service/provider data. Check MONGODB_URI and MongoDB Atlas access.', 503);
+    }
+    return error('Could not reach the AI provider. Check backend logs and AI model/key configuration.', 502);
   }
 }
