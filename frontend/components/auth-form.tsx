@@ -14,7 +14,7 @@ const authSchema = z.object({
   name: z.string().trim().max(100),
   email: z.string().email('Enter a valid email address'),
   password: z.string().min(8, 'Use at least 8 characters').max(128),
-  role: z.enum(['Customer', 'Provider', 'Admin']),
+  role: z.enum(['Customer', 'Provider']),
   phone: z.string().max(30)
 }).superRefine((data, context) => {
   if (data.mode === 'register' && data.name.trim().length < 2) {
@@ -38,7 +38,6 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [adminInviteCode, setAdminInviteCode] = useState('');
   const isRegister = mode === 'register';
   const form = useForm<AuthValues>({
     resolver: zodResolver(authSchema),
@@ -47,7 +46,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
   useEffect(() => {
     const requestedRole = new URLSearchParams(window.location.search).get('role');
-    if (isRegister && (requestedRole === 'Provider' || requestedRole === 'Admin')) {
+    if (isRegister && requestedRole === 'Provider') {
       form.setValue('role', requestedRole);
     }
   }, [form, isRegister]);
@@ -70,11 +69,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
 
-      if (values.role === 'Admin' && !adminInviteCode.trim()) {
-        throw new Error('An administrator invite code is required.');
-      }
-      const registeringAdmin = values.role === 'Admin';
-      const response = await fetch(registeringAdmin ? '/api/auth/admin-register' : '/api/auth/register', {
+      const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -82,7 +77,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           email: values.email,
           password: values.password,
           phone: values.phone,
-          ...(registeringAdmin ? { inviteCode: adminInviteCode.trim() } : { role: values.role })
+          role: values.role
         })
       });
       const result = await response.json();
@@ -91,11 +86,6 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           ? 'This email is already registered. Sign in or reset your password.'
           : result.message || 'Could not create account';
         throw new Error(message);
-      }
-      if (registeringAdmin) {
-        router.replace('/dashboard');
-        router.refresh();
-        return;
       }
       const verificationToken = response.headers.get('X-Development-Verification-Token');
       if (verificationToken && process.env.NODE_ENV !== 'production') {
@@ -170,14 +160,28 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           <div className="auth-panel-top"><span className="auth-step">{isRegister ? '01 / JOIN SAHULAT' : 'WELCOME BACK'}</span><span className="auth-top-actions"><ThemeToggle /><span className="auth-secure"><ShieldCheck size={14} /> Secure sign-in</span></span></div>
           <h2>{isRegister ? 'Create your account' : 'Good to see you.'}</h2>
           <p className="auth-subtitle">{isRegister ? 'Start with the essentials. You can add more details later.' : 'Sign in to pick up right where you left off.'}</p>
+          {demoRolesEnabled ? (
+            <div className="demo-access">
+              <div className="demo-heading"><span>OPEN A DEMO DASHBOARD</span><span className="demo-live"><i />{process.env.NODE_ENV === 'production' ? ' PROTECTED' : ' LOCAL'}</span></div>
+              <p>Click a role to go straight to its dashboard. No sign-up or manual sign-in needed.</p>
+              <div className="demo-role-grid">
+                {(Object.keys(demoAccounts) as DemoRole[]).map((role) => (
+                  <button type="button" key={role} className="demo-role" disabled={busy} onClick={() => void signInAs(role)}>
+                    <span className={`demo-avatar demo-${role.toLowerCase()}`}>{demoAccounts[role].initials}</span><span><b>{role}</b><small>{busy ? 'Opening…' : 'Open dashboard'}</small></span><ArrowRight size={15} />
+                  </button>
+                ))}
+              </div>
+              {errorMessage ? <div className="form-alert form-alert-error" role="alert">{errorMessage}</div> : null}
+            </div>
+          ) : null}
           <form className="auth-form" onSubmit={form.handleSubmit(submit)}>
             {isRegister ? (
               <>
                 <label className="field-label">I’m joining as</label>
                 <div className="role-choice">
-                  {(['Customer', 'Provider', 'Admin'] as const).map((role) => (
+                  {(['Customer', 'Provider'] as const).map((role) => (
                     <button className={`role-option ${form.watch('role') === role ? 'selected' : ''}`} type="button" key={role} onClick={() => form.setValue('role', role)}>
-                      <span className="role-radio" /><span><b>{role}</b><small>{role === 'Customer' ? 'Find trusted local help' : role === 'Provider' ? 'Offer services in your area' : 'Invite code required'}</small></span>
+                      <span className="role-radio" /><span><b>{role}</b><small>{role === 'Customer' ? 'Find trusted local help' : 'Offer services in your area'}</small></span>
                     </button>
                   ))}
                 </div>
@@ -198,29 +202,11 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             {isRegister ? <>
               <label className="field-label" htmlFor="phone">Phone <span className="optional-label">Optional</span></label>
               <input id="phone" className="auth-input" placeholder="+92 300 0000000" autoComplete="tel" {...form.register('phone')} />
-              {form.watch('role') === 'Admin' ? <>
-                <label className="field-label" htmlFor="admin-invite-code">Admin invite code</label>
-                <input id="admin-invite-code" type="password" className="auth-input" autoComplete="off" value={adminInviteCode} onChange={(event) => setAdminInviteCode(event.target.value)} required />
-              </> : null}
             </> : <div className="forgot-link"><span>Protected by Sahulat</span><Link href="/forgot-password">Forgot password?</Link></div>}
             {errorMessage ? <div className="form-alert form-alert-error" role="alert">{errorMessage}</div> : null}
             {notice ? <div className="form-alert form-alert-success" role="status">{notice}</div> : null}
             <button type="submit" className="button button-primary auth-submit" disabled={busy}>{busy ? <span className="spinner" /> : null}{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}{!busy && <ArrowRight size={17} />}</button>
           </form>
-
-          {demoRolesEnabled ? (
-            <div className="demo-access">
-              <div className="demo-heading"><span>QUICK DEMO ACCESS</span><span className="demo-live"><i />{process.env.NODE_ENV === 'production' ? ' PROTECTED' : ' LOCAL'}</span></div>
-              <p>Choose a role to open its dashboard directly. This does not create an account.</p>
-              <div className="demo-role-grid">
-                {(Object.keys(demoAccounts) as DemoRole[]).map((role) => (
-                  <button type="button" key={role} className="demo-role" disabled={busy} onClick={() => void signInAs(role)}>
-                    <span className={`demo-avatar demo-${role.toLowerCase()}`}>{demoAccounts[role].initials}</span><span><b>{role}</b><small>{busy ? 'Opening…' : 'Open dashboard'}</small></span><ArrowRight size={15} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
 
           <div className="auth-switch">{isRegister ? <>Already have an account? <Link href="/login">Sign in</Link></> : <>New to Sahulat? <Link href="/register">Create an account</Link></>}</div>
           <div className="auth-footer-note"><ShieldCheck size={14} /> Your account is protected with secure, private sign-in.</div>
